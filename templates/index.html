@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nano Image Preview Pro</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Nano Image Preview Pro</h1>
+            <p>Generate high-quality images using Gemini API (Imagen 4)</p>
+        </header>
+
+        <main>
+            <div class="controls">
+                <div class="input-group">
+                    <label for="prompt">Prompt</label>
+                    <textarea id="prompt" placeholder="Describe the image you want to generate..." rows="4"></textarea>
+                </div>
+
+                <div class="input-group">
+                    <label for="aspect-ratio">Aspect Ratio</label>
+                    <select id="aspect-ratio">
+                        <option value="1:1" selected>1:1 (Square)</option>
+                        <option value="16:9">16:9 (Widescreen)</option>
+                        <option value="4:3">4:3 (Standard)</option>
+                        <option value="3:4">3:4 (Portrait)</option>
+                        <option value="9:16">9:16 (Vertical)</option>
+                    </select>
+                </div>
+
+                <div class="input-group">
+                    <label for="resolution">Resolution</label>
+                    <select id="resolution">
+                        <option value="1024x1024" selected>1024x1024 (1K)</option>
+                        <option value="2048x2048">2048x2048 (2K)</option>
+                    </select>
+                </div>
+
+                <button id="generate-btn">Generate Image</button>
+            </div>
+
+            <div id="status-message" class="hidden"></div>
+
+            <div id="result-container" class="hidden">
+                <div class="image-wrapper">
+                    <img id="generated-image" src="" alt="Generated Image">
+                </div>
+                <div class="actions">
+                    <a id="download-btn" href="#" class="button secondary" target="_blank">Download Image</a>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const generateBtn = document.getElementById('generate-btn');
+        const promptInput = document.getElementById('prompt');
+        const aspectRatioInput = document.getElementById('aspect-ratio');
+        const resolutionInput = document.getElementById('resolution');
+        const statusMessage = document.getElementById('status-message');
+        const resultContainer = document.getElementById('result-container');
+        const generatedImage = document.getElementById('generated-image');
+        const downloadBtn = document.getElementById('download-btn');
+
+        generateBtn.addEventListener('click', async () => {
+            const prompt = promptInput.value.trim();
+            const aspectRatio = aspectRatioInput.value;
+            const resolution = resolutionInput.value;
+
+            if (!prompt) {
+                showError('Please enter a prompt.');
+                return;
+            }
+
+            // Reset UI
+            resultContainer.classList.add('hidden');
+            statusMessage.classList.remove('hidden');
+            statusMessage.textContent = 'Generating image... This may take a few seconds.';
+            statusMessage.className = 'info';
+            generateBtn.disabled = true;
+
+            try {
+                const response = await fetch('/generate', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        prompt: prompt,
+                        aspect_ratio: aspectRatio,
+                        resolution: resolution
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to generate image');
+                }
+
+                // Success
+                generatedImage.src = data.image_url;
+                // Add timestamp to prevent caching if same filename reused (uuid prevents this but good practice)
+
+                downloadBtn.href = `/download/${data.filename}`;
+                // download attribute works for same-origin
+                downloadBtn.setAttribute('download', data.filename);
+
+                resultContainer.classList.remove('hidden');
+                statusMessage.classList.add('hidden');
+
+                if (data.mock) {
+                    statusMessage.textContent = 'Mock mode: Image generated (API key missing).';
+                    statusMessage.className = 'warning';
+                    statusMessage.classList.remove('hidden');
+                }
+
+            } catch (error) {
+                console.error(error);
+                showError(error.message);
+            } finally {
+                generateBtn.disabled = false;
+            }
+        });
+
+        function showError(message) {
+            statusMessage.textContent = `Error: ${message}`;
+            statusMessage.className = 'error';
+            statusMessage.classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
